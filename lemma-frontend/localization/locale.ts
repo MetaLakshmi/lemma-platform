@@ -13,8 +13,12 @@ export function languageFromCookie(cookie: string): InterfaceLanguage {
 }
 
 export function interfaceLanguage(): InterfaceLanguage {
-    return typeof document === "undefined" ? "ru" : languageFromCookie(document.cookie);
+    return loadedLanguage;
 }
+
+// Every module in a document uses one language, including constant labels.
+// Cookies are shared across tabs; a changed preference starts a new document.
+const loadedLanguage = typeof document === "undefined" ? "ru" : languageFromCookie(document.cookie);
 
 export function isRussian(): boolean {
     return interfaceLanguage() === "ru";
@@ -46,10 +50,12 @@ export function saveLanguage(userId: string, language: InterfaceLanguage): void 
 
 let activeUser: string | null = null;
 let watching = false;
+let reloading = false;
 
 // Account-scoped preferences stay out of organization data and auth storage.
 export function bindLanguage(userId: string): boolean {
     if (typeof window === "undefined") return true;
+    if (reloading) return false;
     activeUser = userId;
     if (!watching) {
         watching = true;
@@ -62,6 +68,7 @@ export function bindLanguage(userId: string): boolean {
         if (preferred === interfaceLanguage()) return true;
         document.cookie = cookieFor(preferred);
         if (languageFromCookie(document.cookie) !== preferred) return true;
+        reloading = true;
         window.location.reload();
         return false;
     } catch {

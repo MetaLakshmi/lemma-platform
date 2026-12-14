@@ -32,15 +32,19 @@ function browser(language = "ru") {
 test("language choices are isolated by account and reload restores that person's choice", () => {
     const page = browser();
     page.locale.saveLanguage("person-a", "en");
-    assert.equal(page.locale.interfaceLanguage(), "en");
+    assert.equal(page.locale.interfaceLanguage(), "ru");
     assert.equal(page.document.documentElement.lang, "en");
     assert.equal(page.locale.preferredLanguage({ getItem: (key) => page.store.get(key) }, "person-b"), "ru");
-    assert.equal(page.locale.bindLanguage("person-b"), false);
-    assert.equal(page.locale.interfaceLanguage(), "ru");
-    assert.equal(page.reloads(), 1);
-    assert.equal(page.locale.bindLanguage("person-b"), true);
-    assert.equal(page.locale.bindLanguage("person-a"), false);
-    assert.equal(page.locale.interfaceLanguage(), "en");
+    const restored = browser("en");
+    for (const [key, value] of page.store) restored.store.set(key, value);
+    assert.equal(restored.locale.bindLanguage("person-b"), false);
+    assert.equal(restored.reloads(), 1);
+    assert.equal(restored.locale.bindLanguage("person-b"), false);
+    assert.equal(restored.reloads(), 1);
+    const other = browser("ru");
+    for (const [key, value] of page.store) other.store.set(key, value);
+    assert.equal(other.locale.bindLanguage("person-b"), true);
+    assert.equal(other.locale.bindLanguage("person-a"), false);
     assert.equal(page.store.size, 1);
 });
 
@@ -51,6 +55,7 @@ test("other tabs follow only the current account and unknown languages are rejec
     page.listeners.get("storage")({ key: page.locale.LANGUAGE_PREFIX + "person-b" });
     assert.equal(page.reloads(), 0);
     page.store.set(page.locale.LANGUAGE_PREFIX + "person-a", "en");
+    page.document.cookie = "lemma-ui-language=en";
     page.listeners.get("storage")({ key: page.locale.LANGUAGE_PREFIX + "person-a" });
     assert.equal(page.reloads(), 1);
     assert.throws(() => page.locale.saveLanguage("person-a", "unknown"), /Invalid/);
