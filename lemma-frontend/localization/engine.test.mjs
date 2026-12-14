@@ -9,6 +9,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
+import { INTEGRATIONS } from "./integrations.mjs";
 import { transformSource as transform, validateMessage, jsxText } from "./engine.mjs";
 
 function transformSource(...args) {
@@ -222,7 +223,7 @@ test("build-copy catalogue translation changes UI fields and preserves plugin ID
     const directory = path.join(temporary, "src/site/plugins/generated");
     await mkdir(directory, { recursive: true });
     await writeFile(path.join(temporary, ".lemma-localization-staging"), "");
-    for (const relative of ["outcomes/apps.tsx", "outcomes/model.ts", "outcomes/apps-card.tsx", "channels/model.ts", "thread/turns.ts", "data/live.ts", "outcomes/person-sheet.tsx"]) {
+    for (const relative of new Set(["outcomes/apps.tsx", "outcomes/model.ts", "outcomes/apps-card.tsx", "channels/model.ts", "thread/turns.ts", "data/live.ts", "outcomes/person-sheet.tsx", ...Object.keys(INTEGRATIONS).map((file) => file.slice(4))])) {
         const target = path.join(temporary, "src", relative);
         await mkdir(path.dirname(target), { recursive: true });
         await writeFile(target, await readFile(new URL("../src/" + relative, import.meta.url), "utf8"));
@@ -232,7 +233,9 @@ test("build-copy catalogue translation changes UI fields and preserves plugin ID
     await writeFile(file, JSON.stringify(data));
     const result = spawnSync(process.execPath, [fileURLToPath(new URL("./cli.mjs", import.meta.url)), "apply", temporary], { encoding: "utf8", timeout: 10000 });
     assert.equal(result.status, 0, result.stderr);
-    const translated = JSON.parse(await readFile(file, "utf8")).built[0];
+    const saved = JSON.parse(await readFile(file, "utf8"));
+    assert.equal(saved.built[0].name, "Mail");
+    const translated = runtimeExports.localizedCatalogue(saved).built[0];
     assert.equal(translated.name, "Почта");
     assert.equal(translated.slug, "mail");
     assert.equal(translated.folder, "mail");
@@ -271,6 +274,7 @@ test("Russian localization preserves the real view address grammar and round tri
 
 test("shared calendar labels and member standing are Russian without changing membership codes", async () => {
     const ru = JSON.parse(await readFile(new URL("./ru.json", import.meta.url), "utf8"));
+    ru.selectable = false;
     const exports = {};
     const js = ts.transpileModule(ru.functions["src/thread/turns.ts"].dayOf.source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
     Function("exports", js)(exports);

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-export const LOCALIZATION_FILES = ["cli.mjs", "engine.mjs", "ru.json", "runtime.ts", "locale.ts", "scope.json"];
+export const LOCALIZATION_FILES = ["cli.mjs", "engine.mjs", "ru.json", "runtime.ts", "locale.ts", "scope.json", "language-picker.tsx", "integrations.mjs"];
 
 export async function localizationFingerprint(directory) {
     const hash = createHash("sha256");

@@ -332,7 +332,13 @@ export function transformSource(source, file, catalogue = null, review = catalog
                 const eligible = displayValue(node) || review.displayConstants?.[file]?.includes(node.text) || (additional.has(node.text.trim()) && safeExtraValue(node));
                 if (!eligible && safeExtraValue(node) && plausibleProse(node.text) && !review.nonUi?.[file]?.[node.text.trim()]) reviewRequired.push({ key: node.text.trim(), file });
                 const message = eligible ? lookup(node.text, node, "literal") : null;
-                if (message !== null) return translatedExpression(message, [], false, node.text);
+                if (message !== null) {
+                    const expression = translatedExpression(message, [], false, node.text);
+                    // A plain string parameter default widens to string; a
+                    // generic bilingual call would otherwise narrow callers.
+                    if (selectable && ts.isParameter(node.parent) && !node.parent.type) return f.createAsExpression(expression, f.createKeywordTypeNode(ts.SyntaxKind.StringKeyword));
+                    return selectable && ts.isJsxAttribute(node.parent) ? f.createJsxExpression(undefined, expression) : expression;
+                }
             }
             // Display locales only: preserve en-CA/sv date-input/ISO formatting.
             if (catalogue && ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && /^(?:toLocaleString|toLocaleDateString|toLocaleTimeString)$/.test(node.expression.name.text)) {

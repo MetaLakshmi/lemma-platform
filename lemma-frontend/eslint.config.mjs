@@ -22,7 +22,7 @@ const unused = ['error', {
 }];
 
 export default [{
-    files: ['src/**/*.{ts,tsx}'],
+    files: ['src/**/*.{ts,tsx}', 'localization/**/*.tsx'],
     languageOptions: { parser: tseslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: { 'react-hooks': hooks, '@typescript-eslint': tseslint.plugin },
     rules: {

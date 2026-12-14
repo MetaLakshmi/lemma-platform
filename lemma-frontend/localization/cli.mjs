@@ -2,6 +2,7 @@ import { readFile, readdir, writeFile, copyFile, mkdir, stat } from "node:fs/pro
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { transformSource, validateMessage } from "./engine.mjs";
+import { INTEGRATIONS, integrateLanguage } from "./integrations.mjs";
 
 const ownDirectory = path.dirname(fileURLToPath(import.meta.url));
 const [command = "check", ...args] = process.argv.slice(2);
@@ -59,10 +60,20 @@ for (const [file, groups] of Object.entries(catalogue.jsonFields ?? {})) {
             inventory.get(key).push({ file, kind: "json-display", field: `${group}.${field}` });
             const translation = catalogue.messages[key];
             if (typeof translation !== "string") missing.push({ key, file });
-            else row[field] = translation;
+            else if (catalogue.selectable) {
+                row.__lemmaDisplay ??= {};
+                row.__lemmaDisplay[field] = { en: key, ru: translation };
+            } else row[field] = translation;
         }
     }
     outputs.push([file, JSON.stringify(data, null, 2) + "\n"]);
+}
+if (catalogue.selectable) for (const file of Object.keys(INTEGRATIONS)) {
+    const original = await readFile(path.join(root, file), "utf8");
+    const existing = outputs.find((entry) => entry[0] === file);
+    const code = integrateLanguage(original, existing?.[1] ?? original, file);
+    if (existing) existing[1] = code;
+    else outputs.push([file, code]);
 }
 const report = {
     locale: catalogue.locale,
@@ -83,6 +94,7 @@ else {
         await mkdir(path.join(root, "src/localization"), { recursive: true });
         await copyFile(path.join(ownDirectory, "runtime.ts"), path.join(root, "src/localization/runtime.ts"));
         await copyFile(path.join(ownDirectory, "locale.ts"), path.join(root, "src/localization/locale.ts"));
+        await copyFile(path.join(ownDirectory, "language-picker.tsx"), path.join(root, "src/localization/language-picker.tsx"));
         console.log(`Applied Russian localization to ${outputs.length} build-copy files`);
     }
 }

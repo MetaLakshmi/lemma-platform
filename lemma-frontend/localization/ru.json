@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "locale": "ru",
   "upstreamVersion": "0.11.0",
+  "selectable": true,
   "messages": {
     "— {0} freed": "— {0} освобождено",
     "— each person's own account": "— личный кабинет каждого",

@@ -3,12 +3,16 @@ import test from "node:test";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
 import { createElement, Fragment } from "react";
+import * as React from "react";
+import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import { transformSource } from "./engine.mjs";
+import { INTEGRATIONS, integrateLanguage } from "./integrations.mjs";
 
-const commonjs = (source) => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+const commonjs = (source) => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
 const localeJs = commonjs(await readFile(new URL("./locale.ts", import.meta.url), "utf8"));
 const runtimeJs = commonjs(await readFile(new URL("./runtime.ts", import.meta.url), "utf8"));
+const pickerJs = commonjs(await readFile(new URL("./language-picker.tsx", import.meta.url), "utf8"));
 
 function browser(language = "ru") {
     const store = new Map();
@@ -22,7 +26,7 @@ function browser(language = "ru") {
     Function("exports", "document", "window", "localStorage", "location", localeJs)(locale, document, window, localStorage, { protocol: "https:" });
     const runtime = {};
     Function("exports", "require", runtimeJs)(runtime, (name) => name === "./locale" ? locale : { createElement, Fragment });
-    return { locale, runtime, document, store, listeners, reloads: () => reloads };
+    return { locale, runtime, document, localStorage, store, listeners, reloads: () => reloads };
 }
 
 test("language choices are isolated by account and reload restores that person's choice", () => {
@@ -84,4 +88,70 @@ test("reviewed display formatters and plural words preserve the original English
         assert.equal(format(2, "app"), language === "ru" ? "2 приложения" : "2 apps");
         assert.equal(page.runtime.localizedCountedWord(21, "file", "files", { one: "файл", few: "файла", many: "файлов", other: "файла" }), language === "ru" ? "файл" : "files");
     }
+});
+
+test("refused storage or cookies report failure without an automatic reload loop", () => {
+    const page = browser();
+    page.localStorage.setItem = () => { throw new Error("refused"); };
+    assert.throws(() => page.locale.saveLanguage("person-a", "en"), /refused/);
+    page.localStorage.getItem = () => { throw new Error("refused"); };
+    assert.equal(page.locale.bindLanguage("person-a"), true);
+    assert.equal(page.reloads(), 0);
+    const cookies = browser();
+    Object.defineProperty(cookies.document, "cookie", { get: () => "", set: () => {} });
+    assert.throws(() => cookies.locale.saveLanguage("person-a", "en"), /cookies/);
+    assert.equal(cookies.locale.bindLanguage("person-a"), true);
+    assert.equal(cookies.reloads(), 0);
+});
+
+test("profile and startup integrations are checked against upstream and keep parseable JSX", async () => {
+    const ru = JSON.parse(await readFile(new URL("./ru.json", import.meta.url), "utf8"));
+    for (const file of Object.keys(INTEGRATIONS)) {
+        const source = await readFile(new URL("../" + file, import.meta.url), "utf8");
+        const transformed = file.includes("site/plugins") ? source : transformSource(source, file, ru).code;
+        const integrated = integrateLanguage(source, transformed, file);
+        assert.equal(ts.createSourceFile(file, integrated, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX).parseDiagnostics.length, 0, file);
+        assert.throws(() => integrateLanguage(source + "\n// Changed upstream", transformed, file), /changed upstream/);
+        if (file.endsWith("profile-panel.tsx")) {
+            assert.match(integrated, /<LanguagePreference userId=\{user.id\} hasUnsavedChanges=\{dirty\}/);
+            assert.match(integrated, /<\/form><\/>/);
+        }
+        if (file.endsWith("session.tsx")) assert.match(integrated, /if \(!__lemma_bindLanguage\(next.user.id\)\) return;/);
+        if (file.endsWith("outcomes.tsx")) {
+            assert.match(integrated, /loading: \(\) => <LanguageLoading/);
+            assert.doesNotMatch(integrated, /import \{ StartScreen \}/);
+        }
+    }
+});
+
+test("built-in catalogue can switch labels while IDs, instructions and English source remain intact", () => {
+    const data = { built: [{ slug: "mail", name: "Mail", instructions: "Never translate", __lemmaDisplay: { name: { en: "Mail", ru: "Почта" } } }] };
+    for (const language of ["ru", "en"]) {
+        const translated = browser(language).runtime.localizedCatalogue(data);
+        assert.equal(translated.built[0].name, language === "ru" ? "Почта" : "Mail");
+        assert.equal(translated.built[0].slug, "mail");
+        assert.equal(translated.built[0].instructions, "Never translate");
+        assert.equal(data.built[0].name, "Mail");
+    }
+});
+
+test("the account picker has named English and Russian choices and a hydration-safe startup", () => {
+    for (const language of ["ru", "en"]) {
+        const page = browser(language);
+        const components = {};
+        Function("exports", "require", pickerJs)(components, (name) => ({ "./locale": page.locale, "./runtime": page.runtime, react: React, "react/jsx-runtime": jsxRuntime })[name]);
+        const html = renderToStaticMarkup(createElement(components.LanguagePreference, { userId: "person-a" }));
+        assert.match(html, /value="ru"/);
+        assert.match(html, /value="en"/);
+        assert.match(html, language === "ru" ? /Язык интерфейса/ : /Interface language/);
+        assert.match(html, /<button[^>]+disabled/);
+        assert.equal(renderToStaticMarkup(createElement(components.LanguageLoading)), '<div class="page-loading" role="status" aria-label="Lemma"><span>Lemma…</span></div>');
+    }
+});
+
+test("reviewed component copy attributes stay valid JSX when they become runtime calls", () => {
+    const file = "src/view.tsx";
+    const result = transformSource('<View actionLabel="Save changes" />', file, { selectable: true, messages: { "Save changes": "Сохранить" }, ignored: {}, additional: { [file]: ["Save changes"] } });
+    assert.equal(ts.createSourceFile(file, result.code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX).parseDiagnostics.length, 0);
+    assert.match(result.code, /actionLabel=\{/);
 });
