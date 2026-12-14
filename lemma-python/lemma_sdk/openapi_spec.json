@@ -15292,6 +15292,47 @@
         "title": "InstalledPartResponse",
         "type": "object"
       },
+      "InterfaceLanguage": {
+        "enum": [
+          "ru",
+          "en"
+        ],
+        "title": "InterfaceLanguage",
+        "type": "string"
+      },
+      "InterfaceLanguageRequest": {
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/InterfaceLanguage"
+          },
+          "only_if_unset": {
+            "default": false,
+            "title": "Only If Unset",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "language"
+        ],
+        "title": "InterfaceLanguageRequest",
+        "type": "object"
+      },
+      "InterfaceLanguageResponse": {
+        "properties": {
+          "language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InterfaceLanguage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "InterfaceLanguageResponse",
+        "type": "object"
+      },
       "IssuedHookResponse": {
         "properties": {
           "created_at": {
@@ -30542,6 +30583,17 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "interface_language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InterfaceLanguage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Interface language saved on the current user's own profile; null until chosen. Not included for colleagues or pod apps."
           },
           "is_active": {
             "title": "Is Active",
@@ -65676,6 +65728,84 @@
           "resource": "users",
           "result": "entity",
           "verb": "ensure_first_workspace"
+        }
+      }
+    },
+    "/users/me/language": {
+      "get": {
+        "operationId": "users.language.get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterfaceLanguageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read The Current User's Interface Language",
+        "tags": [
+          "Users"
+        ],
+        "x-lemma": {
+          "kind": "query",
+          "paginates": false,
+          "resource": "users.language",
+          "result": "entity",
+          "verb": "get"
+        }
+      },
+      "put": {
+        "description": "Save the language on the current user's profile for every device. Only this preference changes. only_if_unset migrates a browser choice without replacing an existing account choice.",
+        "operationId": "users.language.set",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterfaceLanguageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterfaceLanguageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save The Current User's Interface Language",
+        "tags": [
+          "Users"
+        ],
+        "x-lemma": {
+          "invalidates": [
+            "users.language"
+          ],
+          "kind": "mutation",
+          "paginates": false,
+          "resource": "users.language",
+          "result": "entity",
+          "verb": "set"
         }
       }
     },

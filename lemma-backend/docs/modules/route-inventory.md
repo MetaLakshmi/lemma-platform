@@ -356,6 +356,7 @@ run `uv run python scripts/generate_route_inventory.py`.
 | GET | `/organizations/{organization_id}/recents` | `org.recents.get` | Get What Moved Lately In Each Pod |
 | GET | `/users/me` | `user.current.get` | Get Current User |
 | GET | `/users/me/email-delivery` | `user.email_delivery.get` | Get Email Delivery Status |
+| GET | `/users/me/language` | `users.language.get` | Read The Current User's Interface Language |
 | GET | `/users/me/profile` | `user.profile.get` | Get User Profile |
 | PATCH | `/organizations/{organization_id}` | `org.update` | Update Organization |
 | PATCH | `/organizations/{organization_id}/members/{member_id}/role` | `org.member.update_role` | Update Member Role |
@@ -367,6 +368,7 @@ run `uv run python scripts/generate_route_inventory.py`.
 | POST | `/users/me/first-workspace` | `users.ensure_first_workspace` | Ensure The Current User Has A Workspace |
 | POST | `/users/me/profile` | `user.profile.upsert` | Create or Update Profile |
 | PUT | `/organizations/{organization_id}/home/seen` | `org.home.seen.set` | Mark Home Seen |
+| PUT | `/users/me/language` | `users.language.set` | Save The Current User's Interface Language |
 | PUT | `/users/me/work` | `users.work.set` | Say What The Current User Does |
 
 ## mcp_access

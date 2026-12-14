@@ -330,6 +330,9 @@ export type { InstalledBundleResponse } from './models/InstalledBundleResponse.j
 export { InstalledPartResponse } from './models/InstalledPartResponse.js';
 export type { InstallRequestInitiateSchema } from './models/InstallRequestInitiateSchema.js';
 export type { InstallRequestResponseSchema } from './models/InstallRequestResponseSchema.js';
+export { InterfaceLanguage } from './models/InterfaceLanguage.js';
+export type { InterfaceLanguageRequest } from './models/InterfaceLanguageRequest.js';
+export type { InterfaceLanguageResponse } from './models/InterfaceLanguageResponse.js';
 export type { IssuedHookResponse } from './models/IssuedHookResponse.js';
 export { Job } from './models/Job.js';
 export type { JoinablePodListResponse } from './models/JoinablePodListResponse.js';

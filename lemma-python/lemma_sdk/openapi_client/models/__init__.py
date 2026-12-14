@@ -436,6 +436,9 @@ _NAME_TO_MODULE = {
     'InstalledPartResponse': 'installed_part_response',
     'InstalledPartResponseKind': 'installed_part_response_kind',
     'InstalledPartResponseOrigin': 'installed_part_response_origin',
+    'InterfaceLanguage': 'interface_language',
+    'InterfaceLanguageRequest': 'interface_language_request',
+    'InterfaceLanguageResponse': 'interface_language_response',
     'IssuedHookResponse': 'issued_hook_response',
     'IssuedHookResponseFieldsType0': 'issued_hook_response_fields_type_0',
     'Job': 'job',
@@ -1376,6 +1379,9 @@ if TYPE_CHECKING:
     from .installed_part_response import InstalledPartResponse
     from .installed_part_response_kind import InstalledPartResponseKind
     from .installed_part_response_origin import InstalledPartResponseOrigin
+    from .interface_language import InterfaceLanguage
+    from .interface_language_request import InterfaceLanguageRequest
+    from .interface_language_response import InterfaceLanguageResponse
     from .issued_hook_response import IssuedHookResponse
     from .issued_hook_response_fields_type_0 import IssuedHookResponseFieldsType0
     from .job import Job
@@ -2329,6 +2335,9 @@ __all__ = [
     'InstalledPartResponse',
     'InstalledPartResponseKind',
     'InstalledPartResponseOrigin',
+    'InterfaceLanguage',
+    'InterfaceLanguageRequest',
+    'InterfaceLanguageResponse',
     'IssuedHookResponse',
     'IssuedHookResponseFieldsType0',
     'Job',

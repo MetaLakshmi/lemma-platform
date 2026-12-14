@@ -20,6 +20,11 @@ logger = get_logger(__name__)
 WORK_OTHER_MAX_CHARS = 120
 
 
+class InterfaceLanguage(StrEnum):
+    RU = "ru"
+    EN = "en"
+
+
 class Job(StrEnum):
     """What a person does, as the first-run question offers it."""
 
@@ -81,6 +86,12 @@ class UserPreferences(BaseModel):
     home_seen: dict[UUID, datetime] = Field(default_factory=dict)
     #: Written only by ``infrastructure/user_work``, one key, like ``home_seen``.
     work: WorkAnswer | None = None
+    interface_language: InterfaceLanguage | None = None
+
+    @field_validator("interface_language", mode="before")
+    @classmethod
+    def _supported_interface_language(cls, value: object) -> str | None:
+        return value if isinstance(value, str) and value in {"ru", "en"} else None
 
     @field_validator("work", mode="wrap")
     @classmethod

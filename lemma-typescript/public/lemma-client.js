@@ -22629,6 +22629,35 @@ var LemmaClient = (() => {
       });
     }
     /**
+     * Read The Current User's Interface Language
+     * @returns InterfaceLanguageResponse Successful Response
+     * @throws ApiError
+     */
+    static usersLanguageGet() {
+      return request(OpenAPI, {
+        method: "GET",
+        url: "/users/me/language"
+      });
+    }
+    /**
+     * Save The Current User's Interface Language
+     * Save the language on the current user's profile for every device. Only this preference changes. only_if_unset migrates a browser choice without replacing an existing account choice.
+     * @param requestBody
+     * @returns InterfaceLanguageResponse Successful Response
+     * @throws ApiError
+     */
+    static usersLanguageSet(requestBody) {
+      return request(OpenAPI, {
+        method: "PUT",
+        url: "/users/me/language",
+        body: requestBody,
+        mediaType: "application/json",
+        errors: {
+          422: `Validation Error`
+        }
+      });
+    }
+    /**
      * Get User Profile
      * Get the current user's profile
      * @returns UserResponse Successful Response

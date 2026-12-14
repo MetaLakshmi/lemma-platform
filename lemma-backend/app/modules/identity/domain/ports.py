@@ -14,7 +14,11 @@ from app.modules.identity.domain.organization_entities import (
     OrganizationRole,
 )
 from app.modules.identity.domain.user_entities import UserEntity
-from app.modules.identity.domain.user_preferences import UserPreferences, WorkAnswer
+from app.modules.identity.domain.user_preferences import (
+    InterfaceLanguage,
+    UserPreferences,
+    WorkAnswer,
+)
 
 
 class UserRepositoryPort(Protocol):
@@ -48,6 +52,10 @@ class UserRepositoryPort(Protocol):
         ...
 
     async def get_id_by_mobile_digits(self, digits: str) -> Optional[UUID]: ...
+
+    async def set_interface_language(
+        self, user_id: UUID, language: InterfaceLanguage, *, only_if_unset: bool = False
+    ) -> UserEntity: ...
 
     async def get_ids_by_mobile_numbers(
         self, numbers: list[str], *, verified: bool = True

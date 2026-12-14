@@ -13,7 +13,15 @@ from app.modules.identity.domain.email import normalize_identity_email
 from app.modules.identity.domain.errors import UserConflictError, UserNotFoundError
 from app.modules.identity.domain.ports import UserRepositoryPort
 from app.modules.identity.domain.user_entities import UserEntity
-from app.modules.identity.domain.user_preferences import UserPreferences, WorkAnswer
+from app.modules.identity.domain.user_preferences import (
+    InterfaceLanguage,
+    UserPreferences,
+    WorkAnswer,
+)
+from app.modules.identity.infrastructure.user_language import (
+    record_interface_language,
+    replace_other_preferences,
+)
 from app.modules.identity.infrastructure.mobile_number_claims import (
     acquire_mobile_number_claim_lock,
     get_other_mobile_number_owner_id,
@@ -289,14 +297,19 @@ class UserRepository(UserRepositoryPort):
     async def set_preferences(
         self, user_id: UUID, preferences: UserPreferences
     ) -> UserEntity:
-        """Persist a user's typed preferences as JSONB (UUID→str safe)."""
-        stmt = select(User).where(User.id == user_id)
+        """Persist other preferences without replacing the language's own key."""
+        await replace_other_preferences(
+            self.session, user_id=user_id, preferences=preferences
+        )
+        stmt = (
+            select(User)
+            .where(User.id == user_id)
+            .execution_options(populate_existing=True)
+        )
         result = await self.session.execute(stmt)
         instance = result.scalars().first()
         if not instance:
             raise UserNotFoundError()
-        instance.preferences = preferences.model_dump(mode="json")
-        await self.session.flush()
         return instance.to_entity()
 
     async def set_work(self, user_id: UUID, answer: WorkAnswer) -> UserEntity:
@@ -312,4 +325,28 @@ class UserRepository(UserRepositoryPort):
                 .execution_options(populate_existing=True)
             )
         ).scalar_one()
+        return instance.to_entity()
+
+    async def set_interface_language(
+        self, user_id: UUID, language: InterfaceLanguage, *, only_if_unset: bool = False
+    ) -> UserEntity:
+        await record_interface_language(
+            self.session,
+            user_id=user_id,
+            language=language,
+            only_if_unset=only_if_unset,
+        )
+        instance = (
+            await self.session.execute(
+                select(User)
+                .where(
+                    User.id == user_id,
+                    User.is_active.is_(True),
+                    User.is_deleted.is_(False),
+                )
+                .execution_options(populate_existing=True)
+            )
+        ).scalar_one_or_none()
+        if instance is None:
+            raise UserNotFoundError()
         return instance.to_entity()

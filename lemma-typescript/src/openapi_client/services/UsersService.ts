@@ -8,6 +8,8 @@ import type { EmailDeliveryStatusResponse } from '../models/EmailDeliveryStatusR
 import type { EmailDeliveryTestResponse } from '../models/EmailDeliveryTestResponse.js';
 import type { FirstWorkspaceRequest } from '../models/FirstWorkspaceRequest.js';
 import type { FirstWorkspaceResponse } from '../models/FirstWorkspaceResponse.js';
+import type { InterfaceLanguageRequest } from '../models/InterfaceLanguageRequest.js';
+import type { InterfaceLanguageResponse } from '../models/InterfaceLanguageResponse.js';
 import type { UserProfileRequest } from '../models/UserProfileRequest.js';
 import type { UserResponse } from '../models/UserResponse.js';
 import type { WorkAnswerRequest } from '../models/WorkAnswerRequest.js';
@@ -91,6 +93,37 @@ export class UsersService {
         return __request(OpenAPI, {
             method: 'POST',
             url: '/users/me/first-workspace',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: `Validation Error`,
+            },
+        });
+    }
+    /**
+     * Read The Current User's Interface Language
+     * @returns InterfaceLanguageResponse Successful Response
+     * @throws ApiError
+     */
+    public static usersLanguageGet(): CancelablePromise<InterfaceLanguageResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/users/me/language',
+        });
+    }
+    /**
+     * Save The Current User's Interface Language
+     * Save the language on the current user's profile for every device. Only this preference changes. only_if_unset migrates a browser choice without replacing an existing account choice.
+     * @param requestBody
+     * @returns InterfaceLanguageResponse Successful Response
+     * @throws ApiError
+     */
+    public static usersLanguageSet(
+        requestBody: InterfaceLanguageRequest,
+    ): CancelablePromise<InterfaceLanguageResponse> {
+        return __request(OpenAPI, {
+            method: 'PUT',
+            url: '/users/me/language',
             body: requestBody,
             mediaType: 'application/json',
             errors: {

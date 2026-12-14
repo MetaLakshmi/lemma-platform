@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Request, status
+from fastapi import APIRouter, Request, Response, status
 
 from app.core.api.dependencies import UoWDep
 from app.core.api.schemas import ErrorResponse
@@ -15,6 +15,8 @@ from app.modules.identity.api.dependencies import (
 from app.modules.identity.api.schemas.user_schemas import (
     AccountDeletionRequest,
     AccountDeletionResponse,
+    InterfaceLanguageRequest,
+    InterfaceLanguageResponse,
     UserProfileRequest,
     UserResponse,
     WorkAnswerRequest,
@@ -34,6 +36,7 @@ _HIDDEN_FROM_APPS = {
     "mobile_verified_at": None,
     "date_of_birth": None,
     "work": None,
+    "interface_language": None,
 }
 
 
@@ -42,9 +45,12 @@ def _own_record(user_data: UserEntity) -> UserResponse:
     work = user_data.preferences.work if user_data.preferences is not None else None
     return UserResponse.model_validate(user_data).model_copy(
         update={
+            "interface_language": user_data.preferences.interface_language
+            if user_data.preferences is not None
+            else None,
             "work": WorkAnswerResponse.model_validate(work.model_dump())
             if work is not None
-            else None
+            else None,
         }
     )
 
@@ -95,6 +101,41 @@ async def get_profile(
     user: UserEntity = request.state.user
     user_data = await user_service.get_user(user.id)
     return _user_response(request, user_data)
+
+
+@router.get(
+    "/me/language",
+    operation_id="users.language.get",
+    summary="Read The Current User's Interface Language",
+    response_model=InterfaceLanguageResponse,
+)
+async def get_interface_language(
+    request: Request, response: Response, user_service: UserServiceDep
+) -> InterfaceLanguageResponse:
+    user: UserEntity = request.state.user
+    response.headers["Cache-Control"] = "private, no-store"
+    return InterfaceLanguageResponse(
+        language=await user_service.get_interface_language(user.id)
+    )
+
+
+@router.put(
+    "/me/language",
+    operation_id="users.language.set",
+    summary="Save The Current User's Interface Language",
+    description="Save the language on the current user's profile for every device. Only this preference changes. only_if_unset migrates a browser choice without replacing an existing account choice.",
+    response_model=InterfaceLanguageResponse,
+)
+async def set_interface_language(
+    request: Request, data: InterfaceLanguageRequest, user_service: UserServiceDep
+) -> InterfaceLanguageResponse:
+    user: UserEntity = request.state.user
+    updated = await user_service.set_interface_language(
+        user.id, data.language, only_if_unset=data.only_if_unset
+    )
+    return InterfaceLanguageResponse(
+        language=updated.preferences.interface_language if updated.preferences else None
+    )
 
 
 @router.post(

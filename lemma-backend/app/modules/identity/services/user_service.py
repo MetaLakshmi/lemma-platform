@@ -14,7 +14,7 @@ from app.modules.identity.domain.ports import (
     UserRepositoryPort,
 )
 from app.modules.identity.domain.user_entities import UserEntity
-from app.modules.identity.domain.user_preferences import WorkAnswer
+from app.modules.identity.domain.user_preferences import InterfaceLanguage, WorkAnswer
 
 
 class UserService:
@@ -132,5 +132,20 @@ class UserService:
     async def update_user(self, entity: UserEntity) -> UserEntity:
         await self._ensure_identifiers_unique(entity)
         updated = await self.user_repository.update(entity)
+        await self._cache_after_commit(updated)
+        return updated
+
+    async def get_interface_language(self, user_id: UUID) -> InterfaceLanguage | None:
+        user = await self.user_repository.get(user_id)
+        if user is None:
+            raise UserNotFoundError()
+        return user.preferences.interface_language if user.preferences else None
+
+    async def set_interface_language(
+        self, user_id: UUID, language: InterfaceLanguage, *, only_if_unset: bool = False
+    ) -> UserEntity:
+        updated = await self.user_repository.set_interface_language(
+            user_id, language, only_if_unset=only_if_unset
+        )
         await self._cache_after_commit(updated)
         return updated

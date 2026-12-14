@@ -9,6 +9,7 @@ from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 from dateutil.parser import isoparse
 
+from ..models.interface_language import InterfaceLanguage
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
@@ -36,6 +37,8 @@ class UserResponse:
         deactivation_reason (None | str | Unset):
         email_verified_at (datetime.datetime | None | Unset):
         first_name (None | str | Unset):
+        interface_language (InterfaceLanguage | None | Unset): Interface language saved on the current user's own
+            profile; null until chosen. Not included for colleagues or pod apps.
         last_name (None | str | Unset):
         mobile_number (None | str | Unset):
         mobile_verified_at (datetime.datetime | None | Unset):
@@ -57,6 +60,7 @@ class UserResponse:
     deactivation_reason: None | str | Unset = UNSET
     email_verified_at: datetime.datetime | None | Unset = UNSET
     first_name: None | str | Unset = UNSET
+    interface_language: InterfaceLanguage | None | Unset = UNSET
     last_name: None | str | Unset = UNSET
     mobile_number: None | str | Unset = UNSET
     mobile_verified_at: datetime.datetime | None | Unset = UNSET
@@ -123,6 +127,14 @@ class UserResponse:
         else:
             first_name = self.first_name
 
+        interface_language: None | str | Unset
+        if isinstance(self.interface_language, Unset):
+            interface_language = UNSET
+        elif isinstance(self.interface_language, InterfaceLanguage):
+            interface_language = self.interface_language.value
+        else:
+            interface_language = self.interface_language
+
         last_name: None | str | Unset
         if isinstance(self.last_name, Unset):
             last_name = UNSET
@@ -182,6 +194,8 @@ class UserResponse:
             field_dict["email_verified_at"] = email_verified_at
         if first_name is not UNSET:
             field_dict["first_name"] = first_name
+        if interface_language is not UNSET:
+            field_dict["interface_language"] = interface_language
         if last_name is not UNSET:
             field_dict["last_name"] = last_name
         if mobile_number is not UNSET:
@@ -294,6 +308,25 @@ class UserResponse:
 
         first_name = _parse_first_name(d.pop("first_name", UNSET))
 
+        def _parse_interface_language(data: object) -> InterfaceLanguage | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                interface_language_type_0 = InterfaceLanguage(data)
+
+                return interface_language_type_0
+            except TypeError, ValueError, AttributeError, KeyError:
+                pass
+            return cast(InterfaceLanguage | None | Unset, data)
+
+        interface_language = _parse_interface_language(
+            d.pop("interface_language", UNSET)
+        )
+
         def _parse_last_name(data: object) -> None | str | Unset:
             if data is None:
                 return data
@@ -371,6 +404,7 @@ class UserResponse:
             deactivation_reason=deactivation_reason,
             email_verified_at=email_verified_at,
             first_name=first_name,
+            interface_language=interface_language,
             last_name=last_name,
             mobile_number=mobile_number,
             mobile_verified_at=mobile_verified_at,

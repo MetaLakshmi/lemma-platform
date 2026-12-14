@@ -2,6 +2,7 @@
 /* istanbul ignore file */
 /* tslint:disable */
 /* eslint-disable */
+import type { InterfaceLanguage } from './InterfaceLanguage.js';
 import type { WorkAnswerResponse } from './WorkAnswerResponse.js';
 /**
  * User response schema.
@@ -16,6 +17,10 @@ export type UserResponse = {
     email_verified_at?: (string | null);
     first_name?: (string | null);
     id: string;
+    /**
+     * Interface language saved on the current user's own profile; null until chosen. Not included for colleagues or pod apps.
+     */
+    interface_language?: (InterfaceLanguage | null);
     is_active: boolean;
     is_superuser: boolean;
     is_verified: boolean;

@@ -5,7 +5,11 @@ from pydantic import EmailStr, Field, field_validator
 
 from app.core.api.schemas import BaseSchema
 from app.core.helpers.identifiers import normalize_mobile_e164
-from app.modules.identity.domain.user_preferences import WORK_OTHER_MAX_CHARS, Job
+from app.modules.identity.domain.user_preferences import (
+    WORK_OTHER_MAX_CHARS,
+    InterfaceLanguage,
+    Job,
+)
 
 #: More than there are jobs, so a list repeating some is still taken (and each
 #: kept once); a bound so a body cannot be a megabyte of them.
@@ -46,6 +50,15 @@ class WorkAnswerResponse(BaseSchema):
     jobs: list[Job]
     other: str | None = None
     answered_at: datetime
+
+
+class InterfaceLanguageRequest(BaseSchema):
+    language: InterfaceLanguage
+    only_if_unset: bool = False
+
+
+class InterfaceLanguageResponse(BaseSchema):
+    language: InterfaceLanguage | None = None
 
 
 class UserProfileRequest(BaseSchema):
@@ -96,6 +109,10 @@ class UserResponse(BaseSchema):
     date_of_birth: date | None = None
     created_at: datetime
     updated_at: datetime
+    interface_language: InterfaceLanguage | None = Field(
+        default=None,
+        description="Interface language saved on the current user's own profile; null until chosen. Not included for colleagues or pod apps.",
+    )
     # Filled only where a person reads their own record (`/users/me`), never
     # where this schema describes somebody else -- a member list, a pod's
     # people -- since what someone does is theirs to tell colleagues.
