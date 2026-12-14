@@ -13,6 +13,7 @@ const commonjs = (source) => ts.transpileModule(source, { compilerOptions: { mod
 const localeJs = commonjs(await readFile(new URL("./locale.ts", import.meta.url), "utf8"));
 const runtimeJs = commonjs(await readFile(new URL("./runtime.ts", import.meta.url), "utf8"));
 const pickerJs = commonjs(await readFile(new URL("./language-picker.tsx", import.meta.url), "utf8"));
+const accountJs = commonjs(await readFile(new URL("./account-language.ts", import.meta.url), "utf8"));
 
 function browser(language = "ru") {
     const store = new Map();
@@ -26,7 +27,9 @@ function browser(language = "ru") {
     Function("exports", "document", "window", "localStorage", "location", localeJs)(locale, document, window, localStorage, { protocol: "https:" });
     const runtime = {};
     Function("exports", "require", runtimeJs)(runtime, (name) => name === "./locale" ? locale : { createElement, Fragment });
-    return { locale, runtime, document, localStorage, store, listeners, reloads: () => reloads };
+    const account = {};
+    Function("exports", "require", accountJs)(account, () => locale);
+    return { locale, runtime, account, document, localStorage, store, listeners, reloads: () => reloads };
 }
 
 test("language choices are isolated by account and reload restores that person's choice", () => {
@@ -95,13 +98,13 @@ test("reviewed display formatters and plural words preserve the original English
     }
 });
 
-test("refused storage or cookies report failure without an automatic reload loop", () => {
+test("server language still applies without local storage; refused cookies do not cause a reload loop", () => {
     const page = browser();
     page.localStorage.setItem = () => { throw new Error("refused"); };
-    assert.throws(() => page.locale.saveLanguage("person-a", "en"), /refused/);
+    assert.doesNotThrow(() => page.locale.saveLanguage("person-a", "en"));
     page.localStorage.getItem = () => { throw new Error("refused"); };
-    assert.equal(page.locale.bindLanguage("person-a"), true);
-    assert.equal(page.reloads(), 0);
+    assert.equal(page.locale.bindLanguage("person-a", "en", true), false);
+    assert.equal(page.reloads(), 1);
     const cookies = browser();
     Object.defineProperty(cookies.document, "cookie", { get: () => "", set: () => {} });
     assert.throws(() => cookies.locale.saveLanguage("person-a", "en"), /cookies/);
@@ -121,12 +124,71 @@ test("profile and startup integrations are checked against upstream and keep par
             assert.match(integrated, /<LanguagePreference userId=\{user.id\} hasUnsavedChanges=\{dirty\}/);
             assert.match(integrated, /<\/form><\/>/);
         }
-        if (file.endsWith("session.tsx")) assert.match(integrated, /if \(!__lemma_bindLanguage\(next.user.id\)\) return;/);
+        if (file.endsWith("session.tsx")) assert.match(integrated, /__lemma_bindLanguage\(next.user.id, __lemma_profileLanguageOf\(next.user\)\)/);
         if (file.endsWith("outcomes.tsx")) {
             assert.match(integrated, /loading: \(\) => <LanguageLoading/);
             assert.doesNotMatch(integrated, /import \{ StartScreen \}/);
         }
     }
+});
+
+test("a profile choice reaches a clean device and defeats a stale browser cache", async () => {
+    let language = null, writes = 0;
+    const client = { async request(method, path, options) {
+        assert.equal(path, "/users/me/language");
+        if (method === "PUT") { writes++; language = options.body.language; }
+        return { language };
+    } };
+    const first = browser(), second = browser();
+    assert.equal(await first.account.setAccountLanguage(client, "en"), "en");
+    const saved = await second.account.synchronizeAccountLanguage(client, "person-a");
+    assert.equal(saved, "en");
+    assert.equal(second.store.size, 0);
+    assert.equal(second.locale.bindLanguage("person-a", saved, true), false);
+    assert.equal(second.reloads(), 1);
+    const stale = browser();
+    stale.store.set(stale.locale.LANGUAGE_PREFIX + "person-a", "ru");
+    assert.equal(await stale.account.synchronizeAccountLanguage(client, "person-a"), "en");
+    assert.equal(writes, 1);
+});
+
+test("legacy migration is conditional and cannot overwrite a concurrent profile choice", async () => {
+    const page = browser();
+    page.store.set(page.locale.LANGUAGE_PREFIX + "person-a", "ru");
+    const client = { async request(method, path, options) {
+        if (method === "GET") return { language: null };
+        assert.equal(options.body.only_if_unset, true);
+        return { language: "en" };
+    } };
+    assert.equal(await page.account.synchronizeAccountLanguage(client, "person-a"), "en");
+});
+
+test("failed or cancelled synchronization never writes a browser choice to the profile", async () => {
+    const page = browser();
+    page.store.set(page.locale.LANGUAGE_PREFIX + "person-a", "en");
+    let calls = 0;
+    await assert.rejects(page.account.synchronizeAccountLanguage({ async request() { calls++; throw new Error("offline"); } }, "person-a"), /offline/);
+    assert.equal(calls, 1);
+    const controller = new AbortController();
+    calls = 0;
+    await assert.rejects(page.account.synchronizeAccountLanguage({ async request() { calls++; controller.abort(); return { language: null }; } }, "person-a", controller.signal), { name: "AbortError" });
+    assert.equal(calls, 1);
+    assert.equal(page.locale.interfaceLanguage(), "ru");
+    await assert.rejects(page.account.setAccountLanguage({ async request() { return { language: "unknown" }; } }, "en"), /Invalid/);
+});
+
+test("unsaved profile fields defer a fresh server choice, and stale auth snapshots cannot undo it", () => {
+    const page = browser();
+    page.locale.bindLanguage("person-a", "ru");
+    const release = page.locale.holdLanguageChanges();
+    assert.equal(page.locale.bindLanguage("person-a", "en", true), true);
+    assert.equal(page.reloads(), 0);
+    page.locale.bindLanguage("person-a", "ru");
+    assert.equal(page.store.get(page.locale.LANGUAGE_PREFIX + "person-a"), "en");
+    release();
+    assert.equal(page.reloads(), 1);
+    release();
+    assert.equal(page.reloads(), 1);
 });
 
 test("built-in catalogue can switch labels while IDs, instructions and English source remain intact", () => {

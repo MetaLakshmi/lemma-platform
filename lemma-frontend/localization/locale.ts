@@ -35,14 +35,32 @@ export function preferredLanguage(store: Store, userId: string): InterfaceLangua
     return validLanguage(value) ? value : "ru";
 }
 
+export function legacyLanguage(userId: string): InterfaceLanguage | undefined {
+    try {
+        const value = localStorage.getItem(LANGUAGE_PREFIX + userId);
+        return validLanguage(value) ? value : undefined;
+    } catch { return undefined; }
+}
+
+export function profileLanguageOf(user: unknown): InterfaceLanguage | null | undefined {
+    if (!user || typeof user !== "object" || !("interface_language" in user)) return undefined;
+    const value = user.interface_language;
+    return value === null || validLanguage(value) ? value : undefined;
+}
+
+function cacheLanguage(userId: string, language: InterfaceLanguage): void {
+    try { localStorage.setItem(LANGUAGE_PREFIX + userId, language); }
+    catch { /* The server profile still persists when browser storage is refused. */ }
+}
+
 function cookieFor(language: InterfaceLanguage): string {
     return `${LANGUAGE_COOKIE}=${language}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
 }
 
 export function saveLanguage(userId: string, language: InterfaceLanguage): void {
     if (!userId || !validLanguage(language)) throw new Error("Invalid interface language");
-    localStorage.setItem(LANGUAGE_PREFIX + userId, language);
-    if (preferredLanguage(localStorage, userId) !== language) throw new Error("Language storage is unavailable");
+    latestAccountChoice = { userId, language };
+    cacheLanguage(userId, language);
     document.cookie = cookieFor(language);
     if (languageFromCookie(document.cookie) !== language) throw new Error("Language cookies are unavailable");
     document.documentElement.lang = language;
@@ -51,21 +69,39 @@ export function saveLanguage(userId: string, language: InterfaceLanguage): void 
 let activeUser: string | null = null;
 let watching = false;
 let reloading = false;
+let holds = 0;
+let latestAccountChoice: { userId: string; language: InterfaceLanguage } | null = null;
+
+export function holdLanguageChanges(): () => void {
+    holds++;
+    let released = false;
+    return () => {
+        if (released) return;
+        released = true;
+        holds--;
+        if (!holds && activeUser) bindLanguage(activeUser, latestAccountChoice?.userId === activeUser ? latestAccountChoice.language : undefined);
+    };
+}
 
 // Account-scoped preferences stay out of organization data and auth storage.
-export function bindLanguage(userId: string): boolean {
+export function bindLanguage(userId: string, accountLanguage?: InterfaceLanguage | null, confirmed = false): boolean {
     if (typeof window === "undefined") return true;
     if (reloading) return false;
     activeUser = userId;
     if (!watching) {
         watching = true;
         window.addEventListener("storage", (event) => {
-            if (activeUser && event.key === LANGUAGE_PREFIX + activeUser) bindLanguage(activeUser);
+            if (activeUser && event.key === LANGUAGE_PREFIX + activeUser) bindLanguage(activeUser, legacyLanguage(activeUser), true);
         });
     }
     try {
-        const preferred = preferredLanguage(localStorage, userId);
+        if (validLanguage(accountLanguage) && (confirmed || latestAccountChoice?.userId !== userId)) {
+            latestAccountChoice = { userId, language: accountLanguage };
+            cacheLanguage(userId, accountLanguage);
+        }
+        const preferred = latestAccountChoice?.userId === userId ? latestAccountChoice.language : legacyLanguage(userId) ?? "ru";
         if (preferred === interfaceLanguage()) return true;
+        if (holds) return true;
         document.cookie = cookieFor(preferred);
         if (languageFromCookie(document.cookie) !== preferred) return true;
         reloading = true;

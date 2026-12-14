@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 export const INTEGRATIONS = {
     "src/session/profile-panel.tsx": "aba0352aabd53183658af1aab96c7a335f9b0fe962193df62e50e1994567e135",
     "src/session/session.tsx": "d83ca1d0a199c53915a3b1c147c2e480a5026c14bca5dda14e369c88c63bf971",
+    "src/outcomes/app.tsx": "b5e2b2a853bd46c22851e2de6c361ca4a48ecf81081307f9de72b48205fad85b",
     "src/site/plugins/catalog.ts": "7efc0df2f27bf1053afbabbe051146ec2670b07e1fff39671417785730917d2d",
     "src/app/layout.tsx": "44061cbd66fdbb8e7e9bb71e725a5ed71a2c7cc8e1ac9fb4462a7cf053048cbd",
     "src/app/global-error.tsx": "4f6c7f6af710cbcdd1b8a9b486ac1e01b3dc3ce6db8ae54ab37202196ba9258b",
@@ -35,8 +36,12 @@ export function integrateLanguage(original, source, file) {
         return replaceOnce(source, /<\/form>\s*\);/, '</form></>);', file);
     }
     if (file === "src/session/session.tsx") {
-        source = addImport(source, 'import { bindLanguage as __lemma_bindLanguage } from "@/localization/locale";');
-        return replaceOnce(source, /if \(next\.status === "authenticated" && next\.user\)\s*cache\.setQueryData\(\["current-user"\], next\.user\);/, 'if (next.status === "authenticated" && next.user) { if (!__lemma_bindLanguage(next.user.id)) return; cache.setQueryData(["current-user"], next.user); }', file);
+        source = addImport(source, 'import { bindLanguage as __lemma_bindLanguage, profileLanguageOf as __lemma_profileLanguageOf } from "@/localization/locale";');
+        return replaceOnce(source, /if \(next\.status === "authenticated" && next\.user\)\s*cache\.setQueryData\(\["current-user"\], next\.user\);/, 'if (next.status === "authenticated" && next.user) { if (!__lemma_bindLanguage(next.user.id, __lemma_profileLanguageOf(next.user))) return; cache.setQueryData(["current-user"], next.user); }', file);
+    }
+    if (file === "src/outcomes/app.tsx") {
+        source = addImport(source, 'import { AccountLanguageSync } from "@/localization/language-picker";');
+        return replaceOnce(source, /\{restored \?/, '<AccountLanguageSync />{restored ?', file);
     }
     if (file === "src/site/plugins/catalog.ts") {
         source = addImport(source, 'import { localizedCatalogue as __lemma_localizedCatalogue } from "@/localization/runtime";');

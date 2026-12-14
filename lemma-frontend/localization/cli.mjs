@@ -95,6 +95,7 @@ else {
         await copyFile(path.join(ownDirectory, "runtime.ts"), path.join(root, "src/localization/runtime.ts"));
         await copyFile(path.join(ownDirectory, "locale.ts"), path.join(root, "src/localization/locale.ts"));
         await copyFile(path.join(ownDirectory, "language-picker.tsx"), path.join(root, "src/localization/language-picker.tsx"));
+        await copyFile(path.join(ownDirectory, "account-language.ts"), path.join(root, "src/localization/account-language.ts"));
         console.log(`Applied Russian localization to ${outputs.length} build-copy files`);
     }
 }
