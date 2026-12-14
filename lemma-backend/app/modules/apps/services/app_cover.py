@@ -40,7 +40,7 @@ COVER_ASSET_PATH = app_install.COVER_PATH.lstrip("/")
 
 # Part of every drawn cover's ETag. Bump it when the drawing changes, or the
 # covers already cached keep revalidating against the old picture.
-_DESIGN_VERSION = "1"
+_DESIGN_VERSION = "2"
 
 _PLATE = app_install.PLATE_COLOR
 _VIOLET = "#8b7af5"

@@ -134,6 +134,11 @@ the address is fixed while the picture changes with each release and rename, so
 the cover takes the entrypoint's revalidating cache policy, with an ETag over
 the release and what the drawing shows.
 
+The backend runtime image includes DejaVu Sans for server-rendered covers and
+icons, including Cyrillic text. Pillow's built-in fallback does not provide
+those glyphs. Changes to the generated cover design bump its version so cached
+images revalidate against a new ETag.
+
 The host never photographs a running app. A cover leaves Lemma for good, and
 any one person's view would show others rows they may not open, so an app's own
 cover is rendered by the agent that builds it, from invented sample rows,

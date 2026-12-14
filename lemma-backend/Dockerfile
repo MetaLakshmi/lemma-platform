@@ -85,7 +85,9 @@ FROM python:3.14-slim-bookworm
 # fails the build.
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
-    && apt-get install -y --no-install-recommends libjemalloc2 \
+    && apt-get install -y --no-install-recommends libjemalloc2 fonts-dejavu-core \
+    && test -s /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf \
+    && test -s /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf \
     && ln -s "$(find /usr/lib -name libjemalloc.so.2 | head -1)" /usr/local/lib/libjemalloc.so.2 \
     && test -e /usr/local/lib/libjemalloc.so.2 \
     && apt-get clean \

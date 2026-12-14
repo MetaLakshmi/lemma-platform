@@ -73,6 +73,14 @@ def test_a_name_too_long_for_two_lines_still_draws():
     assert picture(spec(name=long_name)).size == (COVER_WIDTH, COVER_HEIGHT)
 
 
+def test_cyrillic_descriptions_draw_distinct_letters_instead_of_missing_glyphs():
+    # A Latin-only fallback draws both strings as the same row of missing glyphs.
+    first = picture(spec(description="ЖЖЖЖЖЖ"))
+    second = picture(spec(description="ЩЩЩЩЩЩ"))
+
+    assert first.tobytes() != second.tobytes()
+
+
 def test_etag_moves_with_anything_the_cover_shows():
     base = cover_etag(spec())
 
