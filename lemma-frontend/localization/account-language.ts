@@ -10,7 +10,9 @@ function decodedLanguage(record: unknown): InterfaceLanguage | null {
 }
 
 export async function readAccountLanguage(client: LanguageTransport, signal?: AbortSignal): Promise<InterfaceLanguage | null> {
-    return decodedLanguage(await client.request("GET", "/users/me/language", { signal, headers: { "cache-control": "no-cache" } }));
+    // The response is private/no-store. A custom cache header makes browsers
+    // preflight this read with a header the platform's CORS policy refuses.
+    return decodedLanguage(await client.request("GET", "/users/me/language", { signal }));
 }
 
 export async function setAccountLanguage(client: LanguageTransport, language: InterfaceLanguage, signal?: AbortSignal, onlyIfUnset = false): Promise<InterfaceLanguage> {

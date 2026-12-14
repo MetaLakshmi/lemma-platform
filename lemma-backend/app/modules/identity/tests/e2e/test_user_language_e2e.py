@@ -22,6 +22,7 @@ async def test_a_language_is_saved_on_the_account_and_read_on_another_client(
     before = await async_client.get("/users/me/language", headers=headers)
     assert before.status_code == 200
     assert before.json() == {"language": None}
+    assert before.headers["cache-control"] == "private, no-store"
     saved = await async_client.put(
         "/users/me/language", headers=headers, json={"language": "en"}
     )
