@@ -11,6 +11,7 @@ read the [README](../README.md) or visit [lemma.work](https://lemma.work).
 | [Installation](installation.md) | Install Lemma Desktop on macOS or Windows, first start, URLs and ports, diagnostics, updates, uninstall |
 | [Self-hosting on a VM](self-hosting.md) | Running Lemma for a team with Docker Compose: install, the URL layout and why it is that shape, domains and TLS, what the Docker socket means, backups, upgrades |
 | [Configuration](configuration.md) | What every operator-facing setting decides and why you would change it |
+| [Русский интерфейс](localization.md) | Каталог перевода, проверки совместимости и сборка русского frontend для выбранного релиза |
 | [Observability](observability.md) | Exporting traces, metrics, and logs to any OTLP collector; the local HyperDX + Phoenix stack |
 | [Chat and email-code onboarding](operators/chat-onboarding.md) | Configure shared bots, private installation signup, email codes and WhatsApp Flows |
 | [Authentication hardening](authentication-hardening.md) | Production email, verification, abuse protection, bounce handling, Telegram and WhatsApp verification |

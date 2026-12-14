@@ -1,0 +1,6 @@
+# Copy this frontend-only override into your own Compose configuration.
+# Build the matching release image before starting the service.
+services:
+  frontend:
+    image: lemma-frontend-ru:${LEMMA_RELEASE_SHA:?build Russian frontend for this release first}
+    pull_policy: never

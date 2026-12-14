@@ -33,7 +33,7 @@ export default [{
     /* The custom server, the checks and the tests had no rules at all applying
        to them — `npm run lint` named only `src`, and the config matched only
        `src`, so linting them was silent rather than clean. */
-    files: ['server/**/*.mjs', 'scripts/**/*.mjs', 'tests/**/*.{ts,mjs}', 'server.mjs'],
+    files: ['server/**/*.mjs', 'scripts/**/*.mjs', 'tests/**/*.{ts,mjs}', 'localization/**/*.{ts,mjs}', 'server.mjs'],
     languageOptions: { parser: tseslint.parser },
     plugins: { '@typescript-eslint': tseslint.plugin },
     rules: { '@typescript-eslint/no-unused-vars': unused },

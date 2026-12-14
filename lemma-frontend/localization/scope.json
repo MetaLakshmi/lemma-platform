@@ -1,0 +1,25 @@
+{
+  "exclude": [
+    "src/app/(marketing)/",
+    "src/app/about/",
+    "src/app/api/",
+    "src/app/blog/",
+    "src/app/changelog/",
+    "src/app/characters/",
+    "src/app/contact/",
+    "src/app/demo/",
+    "src/app/docs/",
+    "src/app/download/",
+    "src/app/guide/",
+    "src/app/privacy/",
+    "src/app/tos/",
+    "src/marketing/",
+    "src/site/",
+    "src/data/fixtures.ts",
+    "src/localization/",
+    "src/session/mobile-number.ts",
+    "src/docpages/views/spec.ts",
+    "src/outcomes/app-drawings.ts",
+    "src/outcomes/address.ts"
+  ]
+}
