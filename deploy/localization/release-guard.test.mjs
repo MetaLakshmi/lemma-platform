@@ -3,7 +3,7 @@ import test from "node:test";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { assertCatalogueVersion, assertRussianFrontend, localizationFingerprint } from "./release-guard.mjs";
+import { assertCatalogueVersion, assertRussianFrontend, localizationFingerprint, LOCALIZATION_FILES } from "./release-guard.mjs";
 
 const sha = "a".repeat(40);
 const fingerprint = "b".repeat(64);
@@ -44,7 +44,7 @@ test("English, stale release, moving tags, registry pulls and stale catalogue bu
 test("the image fingerprint changes when any translation input changes", async (t) => {
     const directory = await mkdtemp(path.join(tmpdir(), "lemma-ru-fingerprint-"));
     t.after(() => rm(directory, { recursive: true, force: true }));
-    const names = ["cli.mjs", "engine.mjs", "ru.json", "runtime.ts", "scope.json"];
+    const names = LOCALIZATION_FILES;
     for (const name of names) await writeFile(path.join(directory, name), "original");
     const original = await localizationFingerprint(directory);
     assert.equal(await localizationFingerprint(directory), original);

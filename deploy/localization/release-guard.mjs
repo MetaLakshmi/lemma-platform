@@ -2,9 +2,11 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
+export const LOCALIZATION_FILES = ["cli.mjs", "engine.mjs", "ru.json", "runtime.ts", "locale.ts", "scope.json"];
+
 export async function localizationFingerprint(directory) {
     const hash = createHash("sha256");
-    for (const name of ["cli.mjs", "engine.mjs", "ru.json", "runtime.ts", "scope.json"]) {
+    for (const name of LOCALIZATION_FILES) {
         hash.update(name).update("\0").update(await readFile(path.join(directory, name))).update("\0");
     }
     return hash.digest("hex");

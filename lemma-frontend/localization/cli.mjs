@@ -82,6 +82,7 @@ else {
         for (const [file, code] of outputs) await writeFile(path.join(root, file), code);
         await mkdir(path.join(root, "src/localization"), { recursive: true });
         await copyFile(path.join(ownDirectory, "runtime.ts"), path.join(root, "src/localization/runtime.ts"));
+        await copyFile(path.join(ownDirectory, "locale.ts"), path.join(root, "src/localization/locale.ts"));
         console.log(`Applied Russian localization to ${outputs.length} build-copy files`);
     }
 }

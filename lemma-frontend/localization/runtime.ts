@@ -1,4 +1,6 @@
 import { createElement, Fragment, type ReactNode } from "react";
+import { isRussian } from "./locale";
+export { isRussian, interfaceLocale } from "./locale";
 
 export type PluralWord = {
     argument: number;
@@ -57,4 +59,37 @@ export function renderRussianMessage(message: RussianMessage, values: readonly R
     return parts(message, values).map((part, index) =>
         typeof part === "string" ? part : createElement(Fragment, { key: index }, values[part.argument]),
     );
+}
+
+export function localizedText<E extends string, R extends string>(english: E, russian: R): E | R {
+    return isRussian() ? russian : english;
+}
+
+export function formatLocalizedMessage(english: string, russian: RussianMessage, values: readonly unknown[]): string {
+    return formatRussianMessage(isRussian() ? russian : english, values);
+}
+
+export function renderLocalizedMessage(english: string, russian: RussianMessage, values: readonly ReactNode[]): ReactNode[] {
+    return renderRussianMessage(isRussian() ? russian : english, values);
+}
+
+export function localizedCountedWord(value: number, one: string, many: string, forms: Omit<PluralWord, "argument">): string {
+    return isRussian() ? russianCountedWord(value, forms) : value === 1 ? one : many;
+}
+
+type DisplayRow = { __lemmaDisplay?: Record<string, { en: string; ru: string }> } & Record<string, unknown>;
+
+export function localizedCatalogue<T>(catalogue: T): T {
+    const data = catalogue as Record<string, unknown>;
+    const result = { ...data };
+    for (const [group, rows] of Object.entries(data)) {
+        if (!Array.isArray(rows)) continue;
+        result[group] = rows.map((row: DisplayRow) => {
+            if (!row.__lemmaDisplay) return row;
+            const { __lemmaDisplay: display, ...copy } = row;
+            for (const [field, words] of Object.entries(display)) copy[field] = isRussian() ? words.ru : words.en;
+            return copy;
+        });
+    }
+    return result as T;
 }

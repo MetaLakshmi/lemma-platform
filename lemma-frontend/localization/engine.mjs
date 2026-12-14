@@ -168,6 +168,7 @@ export function transformSource(source, file, catalogue = null, review = catalog
     const displayValue = (node) => isDisplayValue(node, review.displayFunctions?.[file] ?? []);
     const reviewRequired = [];
     const f = ts.factory;
+    const selectable = Boolean(catalogue?.selectable);
     function lookup(text, node, kind) {
         const key = text.trim();
         if (review.nonUi?.[file]?.[key]) return null;
@@ -185,7 +186,14 @@ export function transformSource(source, file, catalogue = null, review = catalog
         const trailing = text.slice(text.trimEnd().length);
         return typeof message === "string" ? `${leading}${message}${trailing}` : { ...message, text: `${leading}${message.text}${trailing}` };
     }
-    function translatedExpression(message, values, rich = false) {
+    function translatedExpression(message, values, rich = false, english = "") {
+        if (selectable) {
+            const helper = !values.length && typeof message === "string" ? "localizedText" : rich ? "renderLocalizedMessage" : "formatLocalizedMessage";
+            helpers.add(helper);
+            const args = [f.createStringLiteral(english), literalObject(f, message)];
+            if (helper !== "localizedText") args.push(f.createArrayLiteralExpression(values));
+            return f.createCallExpression(f.createIdentifier(`__lemma_${helper}`), undefined, args);
+        }
         if (!values.length && typeof message === "string") return f.createStringLiteral(message);
         const helper = rich ? "renderRussianMessage" : "formatRussianMessage";
         helpers.add(helper);
@@ -199,7 +207,19 @@ export function transformSource(source, file, catalogue = null, review = catalog
                 if (sha !== replacement.sha256) throw new Error(`Display formatter changed upstream; review ${file}:${nameOf(node.name)}`);
                 const parsed = ts.createSourceFile(file, replacement.source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
                 if (parsed.parseDiagnostics.length || parsed.statements.length !== 1 || !ts.isFunctionDeclaration(parsed.statements[0]) || nameOf(parsed.statements[0].name) !== nameOf(node.name)) throw new Error("Invalid localized display formatter");
-                functionOutputs.push([ts.createPrinter().printNode(ts.EmitHint.Unspecified, node, sourceFile), replacement.source]);
+                let translated = replacement.source;
+                if (selectable) {
+                    helpers.add("isRussian");
+                    let body = node.body.getText(sourceFile).slice(1, -1);
+                    const automaticDate = /(\.toLocale(?:DateString|TimeString|String)\()\[\]/g;
+                    if (automaticDate.test(body)) {
+                        helpers.add("interfaceLocale");
+                        body = body.replace(automaticDate, "$1__lemma_interfaceLocale()");
+                    }
+                    const start = parsed.statements[0].body.getStart(parsed) + 1;
+                    translated = translated.slice(0, start) + `\nif (!__lemma_isRussian()) {${body}}\n` + translated.slice(start);
+                }
+                functionOutputs.push([ts.createPrinter().printNode(ts.EmitHint.Unspecified, node, sourceFile), translated]);
                 replacedFunctions.add(nameOf(node.name));
                 return node;
             }
@@ -211,7 +231,7 @@ export function transformSource(source, file, catalogue = null, review = catalog
                     const message = lookup(node.literal.text, node.literal, "display-type");
                     if (message !== null) {
                         if (typeof message !== "string") throw new Error("A display literal type needs a plain string");
-                        return f.updateLiteralTypeNode(node, f.createStringLiteral(message));
+                        return selectable ? f.createUnionTypeNode([node, f.createLiteralTypeNode(f.createStringLiteral(message))]) : f.updateLiteralTypeNode(node, f.createStringLiteral(message));
                     }
                 }
                 return node;
@@ -230,6 +250,10 @@ export function transformSource(source, file, catalogue = null, review = catalog
                     display ||= displayValue(template) || additional.has(templateKey(template).trim());
                 }
                 if (count && forms && display && singular[1] === plural[1] && singular[3] === plural[3]) {
+                    if (selectable) {
+                        helpers.add("localizedCountedWord");
+                        return f.createCallExpression(f.createIdentifier("__lemma_localizedCountedWord"), undefined, [count, node.whenTrue, node.whenFalse, literalObject(f, Object.fromEntries(Object.entries(forms).map(([key, value]) => [key, `${singular[1]}${value}${singular[3]}`])))]);
+                    }
                     helpers.add("russianCountedWord");
                     return f.createCallExpression(f.createIdentifier("__lemma_russianCountedWord"), undefined, [count, literalObject(f, Object.fromEntries(Object.entries(forms).map(([key, value]) => [key, `${singular[1]}${value}${singular[3]}`])))]);
                 }
@@ -259,7 +283,7 @@ export function transformSource(source, file, catalogue = null, review = catalog
                 });
                 const message = containsText ? lookup(text, original, "jsx") : null;
                 if (message === null) return updated;
-                const localized = [f.createJsxExpression(undefined, translatedExpression(message, values, true))];
+                const localized = [f.createJsxExpression(undefined, translatedExpression(message, values, true, text))];
                 return ts.isJsxElement(updated)
                     ? f.updateJsxElement(updated, updated.openingElement, localized, updated.closingElement)
                     : f.updateJsxFragment(updated, updated.openingFragment, localized, updated.closingFragment);
@@ -268,7 +292,7 @@ export function transformSource(source, file, catalogue = null, review = catalog
             // JS string escaping is not JSX attribute escaping.
             if (ts.isJsxAttribute(node) && node.initializer && ts.isStringLiteral(node.initializer) && isUiAttribute(nameOf(node.name))) {
                 const message = lookup(decodeEntities(node.initializer.text), node, "attribute");
-                if (message !== null) return f.updateJsxAttribute(node, node.name, f.createJsxExpression(undefined, translatedExpression(message, [])));
+                if (message !== null) return f.updateJsxAttribute(node, node.name, f.createJsxExpression(undefined, translatedExpression(message, [], false, decodeEntities(node.initializer.text))));
                 return node;
             }
             if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken && knownString(node)) {
@@ -287,7 +311,7 @@ export function transformSource(source, file, catalogue = null, review = catalog
                 if (review.nonUi?.[file]?.[text.trim()]) return node;
                 if (displayValue(node) || (additional.has(text.trim()) && safeExtraValue(node))) {
                     const message = lookup(text, node, "concatenation");
-                    if (message !== null) return translatedExpression(message, values.map((value) => ts.visitNode(value, visit)));
+                    if (message !== null) return translatedExpression(message, values.map((value) => ts.visitNode(value, visit)), false, text);
                 }
             }
             if (ts.isTemplateExpression(node)) {
@@ -300,7 +324,7 @@ export function transformSource(source, file, catalogue = null, review = catalog
                 const eligible = displayValue(node) || (additional.has(text.trim()) && safeExtraValue(node));
                 if (!eligible && safeExtraValue(node) && plausibleProse(text) && !review.nonUi?.[file]?.[text.trim()]) reviewRequired.push({ key: text.trim(), file });
                 const message = eligible ? lookup(text, node, "template") : null;
-                if (message !== null) return translatedExpression(message, values);
+                if (message !== null) return translatedExpression(message, values, false, text);
             }
             if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
                 // Parent JSX grouping handles its own literal children once.
@@ -308,18 +332,23 @@ export function transformSource(source, file, catalogue = null, review = catalog
                 const eligible = displayValue(node) || review.displayConstants?.[file]?.includes(node.text) || (additional.has(node.text.trim()) && safeExtraValue(node));
                 if (!eligible && safeExtraValue(node) && plausibleProse(node.text) && !review.nonUi?.[file]?.[node.text.trim()]) reviewRequired.push({ key: node.text.trim(), file });
                 const message = eligible ? lookup(node.text, node, "literal") : null;
-                if (message !== null) return translatedExpression(message, []);
+                if (message !== null) return translatedExpression(message, [], false, node.text);
             }
             // Display locales only: preserve en-CA/sv date-input/ISO formatting.
             if (catalogue && ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && /^(?:toLocaleString|toLocaleDateString|toLocaleTimeString)$/.test(node.expression.name.text)) {
                 const [locale, ...rest] = node.arguments;
                 if (!locale || locale.kind === ts.SyntaxKind.UndefinedKeyword || (ts.isArrayLiteralExpression(locale) && locale.elements.length === 0) || (ts.isIdentifier(locale) && locale.text === "undefined") || (ts.isStringLiteral(locale) && /^(?:en|en-US)$/.test(locale.text))) {
-                    return f.updateCallExpression(node, ts.visitNode(node.expression, visit), node.typeArguments, [f.createStringLiteral("ru-RU"), ...rest.map((arg) => ts.visitNode(arg, visit))]);
+                    if (selectable) helpers.add("interfaceLocale");
+                    const chosen = selectable ? f.createCallExpression(f.createIdentifier("__lemma_interfaceLocale"), undefined, []) : f.createStringLiteral("ru-RU");
+                    return f.updateCallExpression(node, ts.visitNode(node.expression, visit), node.typeArguments, [chosen, ...rest.map((arg) => ts.visitNode(arg, visit))]);
                 }
             }
             if (catalogue && ts.isNewExpression(node) && /^Intl\.(?:DateTimeFormat|NumberFormat|RelativeTimeFormat|ListFormat)$/.test(node.expression.getText())) {
                 const [locale, ...rest] = node.arguments ?? [];
-                if (!locale || (ts.isIdentifier(locale) && locale.text === "undefined") || (ts.isStringLiteral(locale) && /^(?:en|en-US)$/.test(locale.text))) return f.updateNewExpression(node, node.expression, node.typeArguments, [f.createStringLiteral("ru-RU"), ...rest]);
+                if (!locale || (ts.isIdentifier(locale) && locale.text === "undefined") || (ts.isStringLiteral(locale) && /^(?:en|en-US)$/.test(locale.text))) {
+                    if (selectable) helpers.add("interfaceLocale");
+                    return f.updateNewExpression(node, node.expression, node.typeArguments, [selectable ? f.createCallExpression(f.createIdentifier("__lemma_interfaceLocale"), undefined, []) : f.createStringLiteral("ru-RU"), ...rest]);
+                }
             }
             return ts.visitEachChild(node, visit, context);
         }

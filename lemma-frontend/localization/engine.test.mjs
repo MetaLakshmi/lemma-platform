@@ -20,7 +20,12 @@ const catalogue = (messages, contexts = {}) => ({ messages, contexts, ignored: {
 const runtimeSource = await readFile(new URL("./runtime.ts", import.meta.url), "utf8");
 const runtimeJs = ts.transpileModule(runtimeSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const runtimeExports = {};
+const localeSource = await readFile(new URL("./locale.ts", import.meta.url), "utf8");
+const localeJs = ts.transpileModule(localeSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+const localeExports = {};
+Function("exports", localeJs)(localeExports);
 Function("require", "exports", runtimeJs)((name) => {
+    if (name === "./locale") return localeExports;
     assert.equal(name, "react");
     return { createElement, Fragment };
 }, runtimeExports);
